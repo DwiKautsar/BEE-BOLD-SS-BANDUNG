@@ -53,15 +53,24 @@
                 </form>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5" data-news-ages>
-                <span class="mr-1 font-oswald text-[11px] font-semibold uppercase tracking-[1px] text-white/40">Kelompok Umur:</span>
-                <a href="{{ route('berita.index', array_filter(['kategori' => $activeCategory, 'q' => $search])) }}"
-                   class="inline-flex min-h-9 items-center rounded-full px-3.5 py-1.5 font-oswald text-xs font-semibold tracking-[0.3px] transition {{ $activeAge === null ? 'bg-sky text-brand' : 'border border-white/10 bg-white/5 text-white/60 hover:text-white' }}">Semua Umur</a>
-                @foreach ($availableAges as $age)
-                    <a href="{{ route('berita.index', array_filter(['kategori' => $activeCategory, 'umur' => $age, 'q' => $search])) }}"
-                       class="inline-flex min-h-9 items-center rounded-full px-3 py-1.5 font-oswald text-xs font-semibold tracking-[0.3px] transition {{ $activeAge === $age ? 'bg-sky text-brand' : 'border border-white/10 bg-white/5 text-white/60 hover:text-white' }}">U{{ $age }}</a>
-                @endforeach
-            </div>
+            <form method="GET" action="{{ route('berita.index') }}" class="flex flex-wrap items-center gap-2.5" data-news-ages>
+                @if ($activeCategory)
+                    <input type="hidden" name="kategori" value="{{ $activeCategory }}">
+                @endif
+                @if ($search)
+                    <input type="hidden" name="q" value="{{ $search }}">
+                @endif
+                <label for="news-age-filter" class="font-oswald text-[11px] font-semibold uppercase tracking-[1px] text-white/50">Kelompok Umur:</label>
+                <select id="news-age-filter"
+                        name="umur"
+                        onchange="this.form.submit()"
+                        class="h-[42px] w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-3.5 text-sm font-medium text-white outline-none transition focus:border-gold sm:w-48">
+                    <option value="" class="bg-navy-950 text-white">Semua Umur</option>
+                    @foreach ($availableAges as $age)
+                        <option value="{{ $age }}" {{ $activeAge === $age ? 'selected' : '' }} class="bg-navy-950 text-white">U{{ $age }}</option>
+                    @endforeach
+                </select>
+            </form>
         </div>
     </section>
 

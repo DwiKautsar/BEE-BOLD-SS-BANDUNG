@@ -1511,17 +1511,61 @@ if (dashPreviewModal && dashPreviewBody) {
     });
 }
 
-// Pemilih Kategori Umur Berita (U7-U20) -> Format Tag Ringkas Live
+// Pemilih Kategori Umur Berita (U7-U20) -> Dropdown Multi-Select + Tag Ringkas Live
 document.querySelectorAll('[data-age-selector]').forEach((selector) => {
     const checkboxes = Array.from(selector.querySelectorAll('input[type="checkbox"][name="age_categories[]"]'));
     const previewContainer = selector.querySelector('[data-age-tag-preview]');
     const clearBtn = selector.querySelector('[data-age-clear]');
+    const dropdownTrigger = selector.querySelector('[data-age-dropdown-trigger]');
+    const dropdownLabel = selector.querySelector('[data-age-dropdown-label]');
+    const dropdownIcon = selector.querySelector('[data-age-dropdown-icon]');
+    const dropdownPanel = selector.querySelector('[data-age-dropdown-panel]');
+
+    const setDropdownOpen = (isOpen) => {
+        if (!dropdownPanel || !dropdownTrigger) return;
+        dropdownPanel.classList.toggle('hidden', !isOpen);
+        dropdownTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        if (dropdownIcon) {
+            dropdownIcon.classList.toggle('rotate-180', isOpen);
+        }
+    };
+
+    if (dropdownTrigger && dropdownPanel) {
+        dropdownTrigger.addEventListener('click', () => {
+            const willOpen = dropdownPanel.classList.contains('hidden');
+            setDropdownOpen(willOpen);
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!selector.contains(event.target)) {
+                setDropdownOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                setDropdownOpen(false);
+            }
+        });
+    }
 
     const renderAgePreview = () => {
-        if (!previewContainer) return;
         const selected = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
         const tags = formatAgeTagsJs(selected);
 
+        if (dropdownLabel) {
+            if (tags.length > 0) {
+                dropdownLabel.textContent = tags.join(', ');
+                dropdownLabel.classList.remove('text-navy-900/50');
+                dropdownLabel.classList.add('font-medium', 'text-navy-950');
+            } else {
+                dropdownLabel.textContent = '-- Pilih Kategori Umur --';
+                dropdownLabel.classList.add('text-navy-900/50');
+                dropdownLabel.classList.remove('font-medium', 'text-navy-950');
+            }
+        }
+
+        if (!previewContainer) return;
         previewContainer.replaceChildren();
         if (tags.length === 0) {
             const emptySpan = document.createElement('span');

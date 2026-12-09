@@ -56,27 +56,40 @@
                         ->all();
                     $initialAgeTags = \App\Models\News::formatAgeTags($selectedAges);
                 @endphp
-                <div data-age-selector>
+                <div data-age-selector class="relative">
                     <div class="flex items-center justify-between gap-2">
                         <label class="block text-xs font-bold uppercase tracking-wider text-brand">Kategori Umur (U7–U20)</label>
                         <button type="button" data-age-clear class="cursor-pointer text-[11px] font-semibold text-brand/60 hover:text-[#c5221f] hover:underline">Reset</button>
                     </div>
-                    <div class="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:grid-cols-4">
-                        @foreach ($availableAges as $age)
-                            <label class="cursor-pointer select-none">
-                                <input type="checkbox"
-                                       name="age_categories[]"
-                                       value="{{ $age }}"
-                                       data-field-label="Kategori Umur (U7–U20)"
-                                       {{ in_array($age, $selectedAges, true) ? 'checked' : '' }}
-                                       class="peer sr-only">
-                                <span class="flex min-h-9 items-center justify-center rounded-lg border border-brand/15 bg-[#f4f7fb] px-2 py-1.5 font-oswald text-xs font-bold text-navy-900/70 transition peer-checked:border-brand peer-checked:bg-brand peer-checked:text-gold hover:border-brand/40">
-                                    U{{ $age }}
-                                </span>
-                            </label>
-                        @endforeach
+                    <button type="button"
+                            data-age-dropdown-trigger
+                            aria-expanded="false"
+                            class="mt-1.5 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-brand/15 bg-[#f4f7fb] px-3.5 py-2.5 text-left text-sm text-navy-950 outline-none transition hover:border-brand/35 focus:border-brand focus:bg-white">
+                        <span data-age-dropdown-label class="truncate {{ count($initialAgeTags) > 0 ? 'font-medium text-navy-950' : 'text-navy-900/50' }}">
+                            {{ count($initialAgeTags) > 0 ? implode(', ', $initialAgeTags) : '-- Pilih Kategori Umur --' }}
+                        </span>
+                        <svg class="size-4 shrink-0 text-navy-900/50 transition-transform" data-age-dropdown-icon viewBox="0 0 20 20" fill="none">
+                            <path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <div data-age-dropdown-panel class="hidden mt-1.5 rounded-xl border border-brand/15 bg-white p-2.5 shadow-lg">
+                        <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:grid-cols-4">
+                            @foreach ($availableAges as $age)
+                                <label class="cursor-pointer select-none">
+                                    <input type="checkbox"
+                                           name="age_categories[]"
+                                           value="{{ $age }}"
+                                           data-field-label="Kategori Umur (U7–U20)"
+                                           {{ in_array($age, $selectedAges, true) ? 'checked' : '' }}
+                                           class="peer sr-only">
+                                    <span class="flex min-h-9 items-center justify-center rounded-lg border border-brand/15 bg-[#f4f7fb] px-2 py-1.5 font-oswald text-xs font-bold text-navy-900/70 transition peer-checked:border-brand peer-checked:bg-brand peer-checked:text-gold hover:border-brand/40">
+                                        U{{ $age }}
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
                     </div>
-                    <div class="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-brand/10 bg-[#f8fafd] px-3 py-2 text-[11px]">
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-brand/10 bg-[#f8fafd] px-3 py-2 text-[11px]">
                         <span class="font-semibold text-navy-900/60">Tampilan Tag:</span>
                         <div data-age-tag-preview class="flex flex-wrap items-center gap-1">
                             @forelse ($initialAgeTags as $tag)
