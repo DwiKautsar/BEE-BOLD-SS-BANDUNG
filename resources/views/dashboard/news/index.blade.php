@@ -7,9 +7,15 @@
     <div class="flex flex-col justify-between gap-3 rounded-2xl border border-brand/10 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
         <form method="GET" action="{{ route('dashboard.news.index') }}" class="flex w-full flex-col gap-2.5 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
             <select name="category_id" onchange="this.form.submit()" class="min-h-10 w-full rounded-xl border border-brand/15 bg-[#f4f7fb] px-3.5 py-2 text-xs font-medium text-navy-950 outline-none focus:border-brand sm:w-auto">
-                <option value="">Semua Kategori</option>
+                <option value="">Semua Kategori Custom</option>
                 @foreach ($categories as $cat)
                     <option value="{{ $cat->id }}" {{ $activeCategoryId === $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
+                @endforeach
+            </select>
+            <select name="age" onchange="this.form.submit()" class="min-h-10 w-full rounded-xl border border-brand/15 bg-[#f4f7fb] px-3.5 py-2 text-xs font-medium text-navy-950 outline-none focus:border-brand sm:w-auto">
+                <option value="">Semua Kategori Umur</option>
+                @foreach ($availableAges as $age)
+                    <option value="{{ $age }}" {{ $activeAge === $age ? 'selected' : '' }}>U{{ $age }}</option>
                 @endforeach
             </select>
             <div class="flex w-full gap-2 sm:flex-1 sm:max-w-sm">
@@ -31,7 +37,12 @@
                     <img src="{{ $item->thumbnail_url }}" alt="{{ $item->title }}" class="h-16 w-20 shrink-0 rounded-xl border border-brand/10 object-cover">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="rounded-full bg-brand/10 px-2.5 py-0.5 font-oswald text-[10px] font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                            @if ($item->category)
+                                <span class="rounded-full bg-brand/10 px-2.5 py-0.5 font-oswald text-[10px] font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                            @endif
+                            @foreach ($item->age_tags as $tag)
+                                <span class="rounded-full bg-sky/30 px-2.5 py-0.5 font-oswald text-[10px] font-bold uppercase text-brand">{{ $tag }}</span>
+                            @endforeach
                             @if ($item->is_featured)
                                 <span class="rounded bg-gold px-2 py-0.5 font-oswald text-[10px] font-bold uppercase text-brand">Highlight</span>
                             @endif
@@ -100,7 +111,14 @@
                                 </div>
                             </td>
                             <td class="px-4 py-4">
-                                <span class="inline-block rounded-full bg-brand/10 px-3 py-1 font-oswald text-xs font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if ($item->category)
+                                        <span class="inline-block rounded-full bg-brand/10 px-3 py-1 font-oswald text-xs font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                                    @endif
+                                    @foreach ($item->age_tags as $tag)
+                                        <span class="inline-block rounded-full bg-sky/30 px-3 py-1 font-oswald text-xs font-bold uppercase text-brand">{{ $tag }}</span>
+                                    @endforeach
+                                </div>
                             </td>
                             <td class="px-4 py-4 text-xs text-navy-900/70">
                                 <p class="font-medium text-navy-950">{{ $item->author->name }}</p>

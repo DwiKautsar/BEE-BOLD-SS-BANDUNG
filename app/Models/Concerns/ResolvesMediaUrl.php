@@ -20,7 +20,7 @@ trait ResolvesMediaUrl
             return $path;
         }
 
-        if (Str::startsWith($path, ['images/', '/images/'])) {
+        if (Str::startsWith($path, ['images/', '/images/', 'videos/', '/videos/'])) {
             return asset(ltrim($path, '/'));
         }
 

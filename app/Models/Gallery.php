@@ -9,16 +9,25 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // uploaded_by is assigned server-side from the authenticated user, never from request input.
-#[Fillable(['title', 'caption', 'image_path', 'grid_ratio', 'is_highlighted_on_home'])]
+#[Fillable(['title', 'caption', 'image_path', 'media_type', 'grid_ratio', 'is_highlighted_on_home'])]
 class Gallery extends Model
 {
     use ResolvesMediaUrl;
+
+    public const MEDIA_IMAGE = 'image';
+
+    public const MEDIA_VIDEO = 'video';
 
     protected function casts(): array
     {
         return [
             'is_highlighted_on_home' => 'boolean',
         ];
+    }
+
+    public function isVideo(): bool
+    {
+        return $this->media_type === self::MEDIA_VIDEO;
     }
 
     /**

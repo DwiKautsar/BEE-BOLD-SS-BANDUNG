@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // author_id is assigned server-side from the authenticated user, never from request input.
 #[Fillable([
     'category_id',
+    'age_categories',
     'title',
     'slug',
     'lead_paragraph',
@@ -27,15 +28,63 @@ class News extends Model
 {
     use ResolvesMediaUrl;
 
+    public const AVAILABLE_AGES = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+
     protected $table = 'news';
 
     protected function casts(): array
     {
         return [
+            'age_categories' => 'array',
             'is_featured' => 'boolean',
             'is_published' => 'boolean',
             'published_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Compact an integer list of U7-U20 ages into concise range tags (e.g. [7,8,9] => ["U7-U9"]).
+     *
+     * @param  array<int, int|string>|null  $ages
+     * @return array<int, string>
+     */
+    public static function formatAgeTags(?array $ages): array
+    {
+        if (empty($ages)) {
+            return [];
+        }
+
+        $normalized = array_values(array_unique(array_filter(
+            array_map('intval', $ages),
+            fn (int $age): bool => $age >= 7 && $age <= 20,
+        )));
+
+        if ($normalized === []) {
+            return [];
+        }
+
+        sort($normalized);
+
+        $tags = [];
+        $start = $normalized[0];
+        $end = $normalized[0];
+
+        $count = count($normalized);
+        for ($i = 1; $i < $count; $i++) {
+            $current = $normalized[$i];
+            if ($current === $end + 1) {
+                $end = $current;
+                continue;
+            }
+
+            $tags[] = $start === $end ? "U{$start}" : "U{$start}-U{$end}";
+            $start = $current;
+            $end = $current;
+        }
+
+        $tags[] = $start === $end ? "U{$start}" : "U{$start}-U{$end}";
+
+        return $tags;
     }
 
     /**
@@ -70,20 +119,32 @@ class News extends Model
     }
 
     /**
-     * Same-category articles first, topped up with the latest published articles.
+     * Same-category or overlapping age-category articles first, topped up with the latest published articles.
      *
      * @return Collection<int, News>
      */
     public function getRelatedNews(int $limit = 5): Collection
     {
-        $sameCategory = static::query()
-            ->published()
-            ->with('category')
-            ->where('category_id', $this->category_id)
-            ->whereKeyNot($this->getKey())
-            ->latestPublished()
-            ->limit($limit)
-            ->get();
+        $sameCategory = new Collection;
+        $ages = is_array($this->age_categories) ? $this->age_categories : [];
+
+        if ($this->category_id !== null || $ages !== []) {
+            $sameCategory = static::query()
+                ->published()
+                ->with('category')
+                ->where(function (Builder $query) use ($ages): void {
+                    if ($this->category_id !== null) {
+                        $query->orWhere('category_id', $this->category_id);
+                    }
+                    foreach ($ages as $age) {
+                        $query->orWhereJsonContains('age_categories', (int) $age);
+                    }
+                })
+                ->whereKeyNot($this->getKey())
+                ->latestPublished()
+                ->limit($limit)
+                ->get();
+        }
 
         if ($sameCategory->count() >= $limit) {
             return $sameCategory;
@@ -99,6 +160,22 @@ class News extends Model
             ->get();
 
         return $sameCategory->concat($others)->values();
+    }
+
+    /**
+     * @return Attribute<array<int, string>, never>
+     */
+    protected function ageTags(): Attribute
+    {
+        return Attribute::get(fn (): array => self::formatAgeTags($this->age_categories));
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function ageTagLabel(): Attribute
+    {
+        return Attribute::get(fn (): string => implode(', ', $this->age_tags));
     }
 
     /**
@@ -132,4 +209,3 @@ class News extends Model
         )));
     }
 }
-

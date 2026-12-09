@@ -72,12 +72,14 @@ class PublicPageController extends Controller
     {
         $filters = $request->validate([
             'kategori' => ['nullable', 'string', 'max:60', 'alpha_dash'],
+            'umur' => ['nullable', 'integer', 'between:7,20'],
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
         $categorySlug = $filters['kategori'] ?? null;
+        $activeAge = isset($filters['umur']) ? (int) $filters['umur'] : null;
         $search = trim((string) ($filters['q'] ?? ''));
-        $isFiltered = $categorySlug !== null || $search !== '';
+        $isFiltered = $categorySlug !== null || $activeAge !== null || $search !== '';
 
         $featured = (! $isFiltered && $request->integer('page', 1) <= 1)
             ? $this->featuredNewsQuery()->first()
@@ -90,6 +92,7 @@ class PublicPageController extends Controller
                 'category',
                 fn (Builder $categoryQuery) => $categoryQuery->where('slug', $slug),
             ))
+            ->when($activeAge, fn (Builder $query, int $age) => $query->whereJsonContains('age_categories', $age))
             ->when($search !== '', function (Builder $query) use ($search) {
                 // Escape LIKE wildcards so user input is matched literally.
                 $term = '%'.addcslashes($search, '\\%_').'%';
@@ -106,7 +109,9 @@ class PublicPageController extends Controller
             'featured' => $featured,
             'news' => $news,
             'categories' => NewsCategory::query()->orderBy('id')->get(),
+            'availableAges' => News::AVAILABLE_AGES,
             'activeCategory' => $categorySlug,
+            'activeAge' => $activeAge,
             'search' => $search,
         ]);
     }

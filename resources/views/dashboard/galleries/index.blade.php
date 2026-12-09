@@ -6,20 +6,27 @@
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/10 bg-white p-5 shadow-xs">
         <div>
-            <p class="text-sm font-semibold text-brand">Daftar Koleksi Dokumentasi</p>
-            <p class="text-xs text-navy-900/55">Foto dengan tanda <span class="font-bold text-brand">Tampil di Beranda</span> akan muncul di 6 grid Momen Terbaik homepage.</p>
+            <p class="text-sm font-semibold text-brand">Daftar Koleksi Dokumentasi (Foto &amp; Video)</p>
+            <p class="text-xs text-navy-900/55">Media dengan tanda <span class="font-bold text-brand">Tampil di Beranda</span> akan muncul di 6 grid Momen Terbaik homepage.</p>
         </div>
         <a href="{{ route('dashboard.galleries.create') }}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gold px-5 py-2.5 font-oswald text-xs font-bold uppercase tracking-wider text-brand transition hover:brightness-95">
-            + Unggah Foto Baru
+            + Tambah Media Galeri
         </a>
     </div>
 
     <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         @forelse ($galleries as $photo)
             <div class="flex flex-col overflow-hidden rounded-2xl border border-brand/10 bg-white shadow-xs">
-                <div class="relative h-52 overflow-hidden bg-slate-100">
-                    <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" referrerpolicy="no-referrer" class="size-full object-cover">
+                <div class="relative h-52 overflow-hidden bg-navy-900">
+                    @if ($photo->isVideo())
+                        <video src="{{ $photo->image_url }}" preload="metadata" muted playsinline class="size-full object-cover"></video>
+                    @else
+                        <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" referrerpolicy="no-referrer" class="size-full object-cover">
+                    @endif
                     <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                        @if ($photo->isVideo())
+                            <span class="rounded-full bg-sky px-2.5 py-1 font-oswald text-[10px] font-bold uppercase tracking-wider text-brand">Video</span>
+                        @endif
                         <span class="rounded-full bg-brand/90 px-2.5 py-1 font-oswald text-[10px] font-bold uppercase tracking-wider text-white">{{ $photo->grid_ratio }}</span>
                         @if ($photo->is_highlighted_on_home)
                             <span class="rounded-full bg-gold px-2.5 py-1 font-oswald text-[10px] font-bold uppercase tracking-wider text-brand">Tampil di Beranda</span>

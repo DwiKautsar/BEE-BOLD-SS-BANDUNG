@@ -50,14 +50,53 @@
             <div class="space-y-4 rounded-2xl border border-brand/10 bg-white p-4 shadow-xs sm:p-6">
                 <h3 class="font-oswald text-base font-bold uppercase tracking-wide text-brand">Pengaturan Publikasi</h3>
 
+                @php
+                    $selectedAges = collect(old('age_categories', $article->age_categories ?? []))
+                        ->map(fn ($v) => (int) $v)
+                        ->all();
+                    $initialAgeTags = \App\Models\News::formatAgeTags($selectedAges);
+                @endphp
+                <div data-age-selector>
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-brand">Kategori Umur (U7–U20)</label>
+                        <button type="button" data-age-clear class="cursor-pointer text-[11px] font-semibold text-brand/60 hover:text-[#c5221f] hover:underline">Reset</button>
+                    </div>
+                    <div class="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:grid-cols-4">
+                        @foreach ($availableAges as $age)
+                            <label class="cursor-pointer select-none">
+                                <input type="checkbox"
+                                       name="age_categories[]"
+                                       value="{{ $age }}"
+                                       data-field-label="Kategori Umur (U7–U20)"
+                                       {{ in_array($age, $selectedAges, true) ? 'checked' : '' }}
+                                       class="peer sr-only">
+                                <span class="flex min-h-9 items-center justify-center rounded-lg border border-brand/15 bg-[#f4f7fb] px-2 py-1.5 font-oswald text-xs font-bold text-navy-900/70 transition peer-checked:border-brand peer-checked:bg-brand peer-checked:text-gold hover:border-brand/40">
+                                    U{{ $age }}
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-brand/10 bg-[#f8fafd] px-3 py-2 text-[11px]">
+                        <span class="font-semibold text-navy-900/60">Tampilan Tag:</span>
+                        <div data-age-tag-preview class="flex flex-wrap items-center gap-1">
+                            @forelse ($initialAgeTags as $tag)
+                                <span class="rounded-full bg-sky/30 px-2.5 py-0.5 font-oswald text-[11px] font-bold text-brand">{{ $tag }}</span>
+                            @empty
+                                <span class="italic text-navy-900/45">Belum dipilih</span>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-brand">Kategori <span class="text-[#c5221f]">*</span></label>
-                    <select name="category_id" required class="mt-1.5 min-h-11 w-full rounded-xl border border-brand/15 bg-[#f4f7fb] px-3.5 py-2.5 text-sm text-navy-950 outline-none focus:border-brand focus:bg-white">
-                        <option value="">-- Pilih Kategori --</option>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-brand">Kategori Custom</label>
+                    <select name="category_id" class="mt-1.5 min-h-11 w-full rounded-xl border border-brand/15 bg-[#f4f7fb] px-3.5 py-2.5 text-sm text-navy-950 outline-none focus:border-brand focus:bg-white">
+                        <option value="">-- Tanpa Kategori Custom --</option>
                         @foreach ($categories as $cat)
                             <option value="{{ $cat->id }}" data-slug="{{ $cat->slug }}" {{ (int) old('category_id', $article->category_id) === $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
                         @endforeach
                     </select>
+                    <p class="mt-1 text-[11px] leading-relaxed text-navy-900/55">Pilih minimal satu: Kategori Umur saja, Kategori Custom saja, atau keduanya sekaligus.</p>
                 </div>
 
                 <div class="rounded-xl border border-brand/10 bg-[#eaf2fb]/60 p-3.5">

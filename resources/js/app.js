@@ -182,6 +182,7 @@ if (newsCards.length > 0 && newsSearch) {
 
 const galleryModal = document.querySelector('[data-gallery-modal]');
 const galleryImg = galleryModal?.querySelector('[data-gallery-img]');
+const galleryVideo = galleryModal?.querySelector('[data-gallery-video]');
 const galleryTitle = galleryModal?.querySelector('[data-gallery-title]');
 const galleryCaption = galleryModal?.querySelector('[data-gallery-caption]');
 const galleryClose = galleryModal?.querySelector('[data-gallery-close]');
@@ -191,8 +192,15 @@ if (galleryModal && galleryImg) {
         galleryModal.classList.add('hidden');
         galleryModal.classList.remove('flex');
         galleryModal.setAttribute('aria-hidden', 'true');
+        galleryImg.classList.add('hidden');
         galleryImg.removeAttribute('src');
         galleryImg.alt = '';
+        if (galleryVideo) {
+            galleryVideo.pause();
+            galleryVideo.classList.add('hidden');
+            galleryVideo.removeAttribute('src');
+            galleryVideo.load();
+        }
         if (galleryTitle) galleryTitle.textContent = '';
         if (galleryCaption) galleryCaption.textContent = '';
         document.body.classList.remove('overflow-hidden');
@@ -200,14 +208,33 @@ if (galleryModal && galleryImg) {
 
     document.querySelectorAll('[data-gallery-item]').forEach((item) => {
         item.addEventListener('click', () => {
-            const innerImg = item.querySelector('img');
-            const imgUrl = item.getAttribute('data-gallery-item') || innerImg?.currentSrc || innerImg?.src;
-            if (!imgUrl) return;
+            const innerMedia = item.querySelector('img, video');
+            const mediaUrl = item.getAttribute('data-gallery-item') || innerMedia?.currentSrc || innerMedia?.src;
+            if (!mediaUrl) return;
             item.classList.add('revealed');
+            const mediaType = item.getAttribute('data-gallery-type') || (item.querySelector('video') ? 'video' : 'image');
             const titleText = item.getAttribute('data-gallery-title') || 'Dokumentasi Bee Bold Soccer School';
             const captionText = item.getAttribute('data-gallery-caption') || '';
-            galleryImg.src = imgUrl;
-            galleryImg.alt = titleText;
+
+            if (mediaType === 'video' && galleryVideo) {
+                galleryImg.classList.add('hidden');
+                galleryImg.removeAttribute('src');
+                galleryImg.alt = '';
+                galleryVideo.src = mediaUrl;
+                galleryVideo.classList.remove('hidden');
+                galleryVideo.load();
+            } else {
+                if (galleryVideo) {
+                    galleryVideo.pause();
+                    galleryVideo.classList.add('hidden');
+                    galleryVideo.removeAttribute('src');
+                    galleryVideo.load();
+                }
+                galleryImg.src = mediaUrl;
+                galleryImg.alt = titleText;
+                galleryImg.classList.remove('hidden');
+            }
+
             if (galleryTitle) galleryTitle.textContent = titleText;
             if (galleryCaption) galleryCaption.textContent = captionText;
             galleryModal.classList.remove('hidden');
@@ -492,7 +519,56 @@ const getDashFieldLabel = (field) => {
     return field.name || 'Kolom';
 };
 
+const formatAgeTagsJs = (rawAges) => {
+    const sorted = Array.from(
+        new Set(
+            rawAges
+                .map((n) => Number.parseInt(n, 10))
+                .filter((n) => Number.isInteger(n) && n >= 7 && n <= 20)
+        )
+    ).sort((a, b) => a - b);
+
+    if (sorted.length === 0) return [];
+
+    const tags = [];
+    let start = sorted[0];
+    let end = sorted[0];
+
+    for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i] === end + 1) {
+            end = sorted[i];
+        } else {
+            tags.push(start === end ? `U${start}` : `U${start}-U${end}`);
+            start = sorted[i];
+            end = sorted[i];
+        }
+    }
+    tags.push(start === end ? `U${start}` : `U${start}-U${end}`);
+    return tags;
+};
+
 const renderFieldInlineError = (field, message) => {
+    const ageSelector = field.name === 'age_categories[]' ? field.closest('[data-age-selector]') : null;
+    if (ageSelector) {
+        let errorEl = ageSelector.querySelector('[data-field-error-for="age_categories"]');
+        if (message) {
+            ageSelector.classList.remove('border-brand/15');
+            ageSelector.classList.add('border-[#dc2626]');
+            if (!errorEl) {
+                errorEl = document.createElement('p');
+                errorEl.setAttribute('data-field-error-for', 'age_categories');
+                errorEl.className = 'mt-2.5 text-xs font-medium text-[#c5221f]';
+                ageSelector.appendChild(errorEl);
+            }
+            errorEl.textContent = message;
+        } else {
+            ageSelector.classList.remove('border-[#dc2626]');
+            ageSelector.classList.add('border-brand/15');
+            errorEl?.remove();
+        }
+        return;
+    }
+
     const parent = field.parentElement;
     if (!parent) return;
 
@@ -507,8 +583,10 @@ const renderFieldInlineError = (field, message) => {
     let errorEl = errorContainer.querySelector(`[data-field-error-for="${fieldKey}"]`);
 
     if (message) {
-        field.classList.remove('border-brand/15');
-        field.classList.add('border-[#dc2626]');
+        if (field.type !== 'checkbox' && field.type !== 'radio') {
+            field.classList.remove('border-brand/15');
+            field.classList.add('border-[#dc2626]');
+        }
 
         if (!errorEl) {
             errorEl = document.createElement('p');
@@ -523,9 +601,11 @@ const renderFieldInlineError = (field, message) => {
         }
         errorEl.textContent = message;
     } else {
-        field.classList.remove('border-[#dc2626]');
-        if (!field.classList.contains('border-gold')) {
-            field.classList.add('border-brand/15');
+        if (field.type !== 'checkbox' && field.type !== 'radio') {
+            field.classList.remove('border-[#dc2626]');
+            if (!field.classList.contains('border-gold')) {
+                field.classList.add('border-brand/15');
+            }
         }
         errorEl?.remove();
     }
@@ -536,7 +616,16 @@ const collectDashFormErrors = (form, trackedFields, initialValues = null) => {
     const fileFields = trackedFields.filter((f) => f.type === 'file');
     const hasUploadedFile = fileFields.some((f) => f.files && f.files.length > 0);
     const hasExistingMedia = form.dataset.hasExistingMedia === 'true';
+    const existingMediaType = form.dataset.existingMediaType || 'image';
     const isEditMode = form.hasAttribute('data-edit-form');
+
+    const mediaTypeRadios = trackedFields.filter((f) => f.name === 'media_type' && f.type === 'radio');
+    const isGalleryMediaForm = mediaTypeRadios.length > 0;
+    const activeMediaType = mediaTypeRadios.find((r) => r.checked)?.value || existingMediaType;
+    const imageFileInput = trackedFields.find((f) => f.name === 'image_file' && f.type === 'file');
+    const videoFileInput = trackedFields.find((f) => f.name === 'video_file' && f.type === 'file');
+    const hasUploadedImageFile = Boolean(imageFileInput?.files && imageFileInput.files.length > 0);
+    const hasUploadedVideoFile = Boolean(videoFileInput?.files && videoFileInput.files.length > 0);
 
     const pwdField = trackedFields.find((f) => f.name === 'password');
     const pwdConfirmField = trackedFields.find((f) => f.name === 'password_confirmation');
@@ -561,9 +650,24 @@ const collectDashFormErrors = (form, trackedFields, initialValues = null) => {
         }
     }
 
+    const catField = trackedFields.find((f) => f.name === 'category_id');
+    const ageFields = trackedFields.filter((f) => f.name === 'age_categories[]');
+    if (catField && ageFields.length > 0) {
+        const hasCat = String(catField.value ?? '').trim() !== '';
+        const hasAge = ageFields.some((f) => f.checked);
+        if (!hasCat && !hasAge) {
+            fieldErrors.set(ageFields[0], 'Pilih minimal satu kategori (Kategori Umur U7-U20 atau Kategori Custom).');
+        }
+    }
+
     trackedFields.forEach((field) => {
         if (fieldErrors.has(field)) return;
-        if (field.name === 'password' || field.name === 'password_confirmation') return;
+        if (field.name === 'password' || field.name === 'password_confirmation' || field.name === 'age_categories[]') return;
+
+        if (isGalleryMediaForm) {
+            if ((field.name === 'image_file' || field.name === 'image_url') && activeMediaType !== 'image') return;
+            if ((field.name === 'video_file' || field.name === 'video_url') && activeMediaType !== 'video') return;
+        }
 
         const val = String(field.value ?? '').trim();
         const label = getDashFieldLabel(field);
@@ -586,9 +690,49 @@ const collectDashFormErrors = (form, trackedFields, initialValues = null) => {
             }
         }
 
+        if (field.name === 'video_file' && field.type === 'file') {
+            if (field.files && field.files.length > 0) {
+                const file = field.files[0];
+                const allowedVideoTypes = ['video/mp4', 'video/webm'];
+                const hasValidExt = /\.(mp4|webm)$/i.test(file.name || '');
+                if ((file.type && !allowedVideoTypes.includes(file.type)) || (!file.type && !hasValidExt)) {
+                    fieldErrors.set(field, 'Format video harus MP4 atau WebM.');
+                    return;
+                }
+                if (file.size > 15 * 1024 * 1024) {
+                    fieldErrors.set(field, 'Ukuran file video maksimal 15 MB agar ringan dimuat.');
+                    return;
+                }
+            }
+            return;
+        }
+
+        if (field.name === 'video_url') {
+            const initialVal = initialValues ? String(initialValues.get(field) ?? '') : '';
+            const needsNewVideo = !isEditMode || !hasExistingMedia || existingMediaType !== 'video';
+            if (needsNewVideo && val === '' && !hasUploadedVideoFile) {
+                fieldErrors.set(field, 'Unggah file video (MP4/WebM) atau masukkan URL video.');
+                return;
+            }
+            if (isEditMode && hasExistingMedia && existingMediaType === 'video' && val === '' && initialVal !== '' && !hasUploadedVideoFile) {
+                fieldErrors.set(field, 'Masukkan URL video atau unggah file video baru.');
+                return;
+            }
+            if (val !== '' && !/^(https?:\/\/|\/?videos\/)/.test(val)) {
+                fieldErrors.set(field, 'URL video harus diawali https://, http://, atau videos/.');
+                return;
+            }
+            return;
+        }
+
         if (field.name === 'image_url' || field.name === 'thumbnail_url') {
             const initialVal = initialValues ? String(initialValues.get(field) ?? '') : '';
-            if (isEditMode && hasExistingMedia && val === '' && initialVal !== '' && !hasUploadedFile) {
+            const switchedToImage = isGalleryMediaForm && isEditMode && existingMediaType !== 'image';
+            if ((isGalleryMediaForm && (!isEditMode || !hasExistingMedia || switchedToImage)) && val === '' && !hasUploadedImageFile) {
+                fieldErrors.set(field, 'Unggah file gambar atau masukkan URL gambar.');
+                return;
+            }
+            if (isEditMode && hasExistingMedia && (!isGalleryMediaForm || existingMediaType === 'image') && val === '' && initialVal !== '' && !hasUploadedFile) {
                 fieldErrors.set(field, 'Masukkan URL gambar atau unggah file gambar baru.');
                 return;
             }
@@ -689,7 +833,7 @@ if (editForms.length > 0) {
                 }
 
                 const currentVal = String(field.value ?? '').trim();
-                if ((field.name === 'image_url' || field.name === 'thumbnail_url') && hasExistingMedia && currentVal === '' && !hasUploadedFile) {
+                if ((field.name === 'image_url' || field.name === 'thumbnail_url' || field.name === 'video_url') && hasExistingMedia && currentVal === '' && !hasUploadedFile) {
                     return;
                 }
 
@@ -735,6 +879,16 @@ if (editForms.length > 0) {
                         touchedFields.add(confirmField);
                     }
                 }
+                if (field.name === 'category_id' || field.name === 'age_categories[]') {
+                    const ageField = trackedFields.find((f) => f.name === 'age_categories[]');
+                    if (ageField) touchedFields.add(ageField);
+                }
+                if (field.name === 'media_type' || field.name === 'video_file' || field.name === 'image_file') {
+                    const videoUrlField = trackedFields.find((f) => f.name === 'video_url');
+                    const imageUrlField = trackedFields.find((f) => f.name === 'image_url');
+                    if (videoUrlField) touchedFields.add(videoUrlField);
+                    if (imageUrlField) touchedFields.add(imageUrlField);
+                }
                 evaluateEditFormState(false);
             };
             field.addEventListener('input', onFieldChange);
@@ -766,7 +920,7 @@ document.querySelectorAll('main form').forEach((form) => {
     if ((form.method || '').toLowerCase() !== 'post') return;
 
     const hasCreateValidators = Boolean(
-        form.querySelector('input[data-used-orders], input[name="password_confirmation"]')
+        form.querySelector('input[data-used-orders], input[name="password_confirmation"], input[name="age_categories[]"], input[name="media_type"]')
     );
     if (!hasCreateValidators) return;
 
@@ -795,6 +949,16 @@ document.querySelectorAll('main form').forEach((form) => {
                 if (confirmField && String(confirmField.value) !== '') {
                     touchedCreateFields.add(confirmField);
                 }
+            }
+            if (field.name === 'category_id' || field.name === 'age_categories[]') {
+                const ageField = trackedFields.find((f) => f.name === 'age_categories[]');
+                if (ageField) touchedCreateFields.add(ageField);
+            }
+            if (field.name === 'media_type' || field.name === 'video_file' || field.name === 'image_file') {
+                const videoUrlField = trackedFields.find((f) => f.name === 'video_url');
+                const imageUrlField = trackedFields.find((f) => f.name === 'image_url');
+                if (videoUrlField) touchedCreateFields.add(videoUrlField);
+                if (imageUrlField) touchedCreateFields.add(imageUrlField);
             }
             evaluateCreateForm(false);
         };
@@ -845,6 +1009,18 @@ if (dashPreviewModal && dashPreviewBody) {
         return '';
     };
 
+    const sanitizePreviewVideoUrl = (rawUrl) => {
+        const trimmed = String(rawUrl ?? '').trim();
+        if (!trimmed) return '';
+        if (/^(https?:\/\/|blob:|\/?videos\/)/i.test(trimmed)) {
+            if (/^videos\//i.test(trimmed)) {
+                return `/${trimmed}`;
+            }
+            return trimmed;
+        }
+        return '';
+    };
+
     const resolvePreviewImage = (form, fileFieldName, urlFieldName) => {
         const fileInput = form.querySelector(`input[type="file"][name="${fileFieldName}"]`);
         if (fileInput?.files && fileInput.files.length > 0) {
@@ -859,7 +1035,32 @@ if (dashPreviewModal && dashPreviewBody) {
         const typedUrl = sanitizePreviewImageUrl(urlInput?.value || '');
         if (typedUrl) return typedUrl;
 
+        const existingMediaType = form.dataset.existingMediaType || 'image';
+        if (existingMediaType !== 'image' && form.querySelector('input[name="media_type"]')) {
+            return '';
+        }
+
         return sanitizePreviewImageUrl(form.dataset.existingImage || '');
+    };
+
+    const resolvePreviewVideo = (form, fileFieldName, urlFieldName) => {
+        const fileInput = form.querySelector(`input[type="file"][name="${fileFieldName}"]`);
+        if (fileInput?.files && fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            if (file && (file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name || ''))) {
+                const blobUrl = URL.createObjectURL(file);
+                activePreviewObjectUrls.push(blobUrl);
+                return blobUrl;
+            }
+        }
+        const urlInput = form.querySelector(`input[name="${urlFieldName}"]`);
+        const typedUrl = sanitizePreviewVideoUrl(urlInput?.value || '');
+        if (typedUrl) return typedUrl;
+
+        if ((form.dataset.existingMediaType || 'image') === 'video') {
+            return sanitizePreviewVideoUrl(form.dataset.existingImage || '');
+        }
+        return '';
     };
 
     const getCategoryBadgeClass = (slug) => {
@@ -905,6 +1106,7 @@ if (dashPreviewModal && dashPreviewBody) {
     };
 
     const closeDashPreviewModal = () => {
+        dashPreviewBody.querySelectorAll('video').forEach((video) => video.pause());
         dashPreviewModal.classList.add('hidden');
         dashPreviewModal.classList.remove('flex');
         dashPreviewModal.setAttribute('aria-hidden', 'true');
@@ -926,14 +1128,34 @@ if (dashPreviewModal && dashPreviewBody) {
         const content = (form.querySelector('textarea[name="content"]')?.value || '').trim() || 'Isi lengkap artikel berita akan tampil di sini setelah Anda menuliskannya.';
         const catSelect = form.querySelector('select[name="category_id"]');
         const selectedOption = catSelect?.options?.[catSelect.selectedIndex];
-        const catName = selectedOption && selectedOption.value ? selectedOption.textContent.trim() : 'Kategori';
+        const catName = selectedOption && selectedOption.value ? selectedOption.textContent.trim() : '';
         const catSlug = selectedOption?.dataset?.slug || '';
         const badgeColor = getCategoryBadgeClass(catSlug);
+
+        const selectedAges = Array.from(form.querySelectorAll('input[name="age_categories[]"]:checked')).map((el) => el.value);
+        const ageTags = formatAgeTagsJs(selectedAges);
+
         const isFeatured = Boolean(form.querySelector('input[name="is_featured"]')?.checked);
         const isPublished = Boolean(form.querySelector('input[name="is_published"]')?.checked);
         const authorName = form.dataset.authorName || 'Tim Redaksi Bee Bold';
         const dateLabel = formatPreviewDateWib();
         const imgUrl = resolvePreviewImage(form, 'thumbnail_file', 'thumbnail_url');
+
+        const featuredBadgesHtml = `
+            <div class="flex flex-wrap items-center gap-2">
+                ${catName ? `<span class="${badgeColor} rounded-full px-3 py-1 text-xs font-bold text-brand">${escapePreviewHtml(catName)}</span>` : ''}
+                ${ageTags.map((tag) => `<span class="rounded-full border border-sky/40 bg-brand/90 px-3 py-1 font-oswald text-xs font-bold text-sky">${escapePreviewHtml(tag)}</span>`).join('')}
+                ${!catName && ageTags.length === 0 ? '<span class="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-brand">Belum Pilih Kategori</span>' : ''}
+            </div>
+        `;
+
+        const sideBadgesHtml = `
+            <div class="flex flex-wrap items-center gap-1.5 pb-2">
+                ${catName ? `<span class="rounded bg-sky/15 px-2 py-0.5 text-xs font-medium text-sky">${escapePreviewHtml(catName)}</span>` : ''}
+                ${ageTags.map((tag) => `<span class="rounded bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold">${escapePreviewHtml(tag)}</span>`).join('')}
+                ${!catName && ageTags.length === 0 ? '<span class="rounded bg-white/10 px-2 py-0.5 text-xs font-medium text-white/60">Tanpa Kategori</span>' : ''}
+            </div>
+        `;
 
         const paragraphsHtml = content
             .split(/\r?\n\s*\r?\n/)
@@ -947,7 +1169,7 @@ if (dashPreviewModal && dashPreviewBody) {
                 <div class="group relative block min-h-[320px] overflow-hidden rounded-2xl bg-[#001A33]">
                     ${imgUrl ? `<img src="${escapePreviewHtml(imgUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-cover opacity-70">` : ''}
                     <div class="absolute inset-0 bg-gradient-to-t from-[#001428] via-[#001428]/50 to-transparent"></div>
-                    <span class="${badgeColor} absolute left-4 top-[18px] rounded-full px-3 py-1 text-xs font-bold text-brand">${escapePreviewHtml(catName)}</span>
+                    <div class="absolute left-4 top-[18px]">${featuredBadgesHtml}</div>
                     <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8">
                         <p class="text-xs text-white/40">${escapePreviewHtml(dateLabel)}</p>
                         <h3 class="pt-2 font-oswald text-2xl font-bold uppercase leading-tight text-white sm:text-3xl">${escapePreviewHtml(title)}</h3>
@@ -959,7 +1181,7 @@ if (dashPreviewModal && dashPreviewBody) {
                 <div class="flex min-h-36 overflow-hidden rounded-2xl border border-white/10 bg-[#001A33]">
                     ${imgUrl ? `<img src="${escapePreviewHtml(imgUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="w-32 shrink-0 object-cover sm:w-40">` : `<div class="flex w-32 shrink-0 items-center justify-center bg-navy-900 text-[11px] text-white/35 sm:w-40">No Foto</div>`}
                     <div class="flex flex-1 flex-col justify-center px-5 py-4">
-                        <div class="pb-2"><span class="rounded bg-sky/15 px-2 py-0.5 text-xs font-medium text-sky">${escapePreviewHtml(catName)}</span></div>
+                        ${sideBadgesHtml}
                         <h3 class="font-oswald text-lg font-bold uppercase leading-snug text-white">${escapePreviewHtml(title)}</h3>
                         <p class="pt-1 text-xs text-white/40">${escapePreviewHtml(dateLabel)}</p>
                     </div>
@@ -982,7 +1204,7 @@ if (dashPreviewModal && dashPreviewBody) {
                                 ${imgUrl ? `<img src="${escapePreviewHtml(imgUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-cover">` : ''}
                                 <div class="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/65 to-navy-950/20"></div>
                                 <div class="relative w-full">
-                                    <span class="${badgeColor} inline-block rounded-full px-3 py-1 font-oswald text-xs font-bold text-brand">${escapePreviewHtml(catName)}</span>
+                                    ${featuredBadgesHtml}
                                     <h3 class="max-w-3xl pt-3 font-oswald text-2xl font-bold uppercase leading-tight text-white sm:text-4xl">${escapePreviewHtml(title)}</h3>
                                     <div class="flex items-center gap-2.5 pt-4 text-xs text-white/50">
                                         <span class="flex size-5 items-center justify-center rounded-full bg-gold text-[8px] font-bold text-brand">BB</span>
@@ -1006,22 +1228,39 @@ if (dashPreviewModal && dashPreviewBody) {
         const caption = (form.querySelector('textarea[name="caption"]')?.value || '').trim();
         const ratio = form.querySelector('select[name="grid_ratio"]')?.value || 'landscape';
         const isHome = Boolean(form.querySelector('input[name="is_highlighted_on_home"]')?.checked);
-        const imgUrl = resolvePreviewImage(form, 'image_file', 'image_url');
+        const mediaType = form.querySelector('input[name="media_type"]:checked')?.value || form.dataset.existingMediaType || 'image';
+        const mediaUrl = mediaType === 'video'
+            ? resolvePreviewVideo(form, 'video_file', 'video_url')
+            : resolvePreviewImage(form, 'image_file', 'image_url');
 
         const ratioHeight = ratio === 'portrait' ? 'h-[340px]' : ratio === 'square' ? 'h-[260px]' : 'h-[210px]';
         const ratioLabel = ratio === 'portrait' ? 'Portrait (Tegak)' : ratio === 'square' ? 'Square (Persegi)' : 'Landscape (Mendatar)';
+        const isVideo = mediaType === 'video';
+
+        const cardMediaHtml = mediaUrl
+            ? isVideo
+                ? `<video src="${escapePreviewHtml(mediaUrl)}" muted playsinline preload="metadata" class="absolute inset-0 size-full object-cover"></video>`
+                : `<img src="${escapePreviewHtml(mediaUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-cover">`
+            : renderPlaceholderImg(ratioHeight, isVideo ? 'Belum ada video dipilih' : 'Belum ada gambar dipilih');
+
+        const lightboxMediaHtml = mediaUrl
+            ? isVideo
+                ? `<video src="${escapePreviewHtml(mediaUrl)}" controls playsinline preload="metadata" class="max-h-[280px] w-auto max-w-full rounded-xl bg-black shadow-xl ring-1 ring-white/15"></video>`
+                : `<img src="${escapePreviewHtml(mediaUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="max-h-[280px] w-auto max-w-full rounded-xl object-contain shadow-xl ring-1 ring-white/15">`
+            : renderPlaceholderImg('h-[210px]', isVideo ? 'Belum ada video dipilih' : 'Belum ada gambar dipilih');
 
         return {
-            title: 'Preview Foto Galeri',
-            subtitle: `Rasio: ${ratioLabel} • ${isHome ? 'Tampil di 6 Momen Terbaik Beranda' : 'Hanya di Halaman Semua Galeri'}`,
+            title: isVideo ? 'Preview Video Galeri' : 'Preview Foto Galeri',
+            subtitle: `Media: ${isVideo ? 'Video' : 'Foto'} • Rasio: ${ratioLabel} • ${isHome ? 'Tampil di 6 Momen Terbaik Beranda' : 'Hanya di Halaman Semua Galeri'}`,
             html: `
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <div>
                         <p class="mb-2.5 text-[11px] font-bold uppercase tracking-[1.2px] text-gold">— Tampilan Kartu di Website (${escapePreviewHtml(ratioLabel)})</p>
                         <div class="group relative block ${ratioHeight} w-full overflow-hidden rounded-2xl bg-navy-900">
-                            ${imgUrl ? `<img src="${escapePreviewHtml(imgUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-cover">` : renderPlaceholderImg(ratioHeight)}
-                            <div class="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent"></div>
-                            <div class="absolute inset-x-0 bottom-0 p-5">
+                            ${cardMediaHtml}
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent"></div>
+                            ${isVideo ? '<span class="pointer-events-none absolute right-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-brand/85 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gold ring-1 ring-gold/40">▶ Video</span>' : ''}
+                            <div class="pointer-events-none absolute inset-x-0 bottom-0 p-5">
                                 <p class="font-oswald text-base font-bold uppercase tracking-wide text-white">${escapePreviewHtml(title)}</p>
                                 ${caption ? `<p class="line-clamp-2 pt-1 text-xs leading-relaxed text-white/75">${escapePreviewHtml(caption)}</p>` : ''}
                             </div>
@@ -1030,7 +1269,7 @@ if (dashPreviewModal && dashPreviewBody) {
                     <div>
                         <p class="mb-2.5 text-[11px] font-bold uppercase tracking-[1.2px] text-sky">— Tampilan Lightbox Saat Diklik</p>
                         <div class="flex flex-col items-center rounded-2xl border border-white/10 bg-[#071326] p-4 text-center">
-                            ${imgUrl ? `<img src="${escapePreviewHtml(imgUrl)}" alt="${escapePreviewHtml(title)}" referrerpolicy="no-referrer" class="max-h-[280px] w-auto max-w-full rounded-xl object-contain shadow-xl ring-1 ring-white/15">` : renderPlaceholderImg('h-[210px]')}
+                            ${lightboxMediaHtml}
                             <p class="pt-3.5 font-oswald text-lg font-bold uppercase tracking-wide text-white">${escapePreviewHtml(title)}</p>
                             ${caption ? `<p class="pt-1 text-xs leading-relaxed text-white/65">${escapePreviewHtml(caption)}</p>` : '<p class="pt-1 text-xs italic text-white/35">Tanpa caption</p>'}
                         </div>
@@ -1271,6 +1510,71 @@ if (dashPreviewModal && dashPreviewBody) {
         }
     });
 }
+
+// Pemilih Kategori Umur Berita (U7-U20) -> Format Tag Ringkas Live
+document.querySelectorAll('[data-age-selector]').forEach((selector) => {
+    const checkboxes = Array.from(selector.querySelectorAll('input[type="checkbox"][name="age_categories[]"]'));
+    const previewContainer = selector.querySelector('[data-age-tag-preview]');
+    const clearBtn = selector.querySelector('[data-age-clear]');
+
+    const renderAgePreview = () => {
+        if (!previewContainer) return;
+        const selected = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+        const tags = formatAgeTagsJs(selected);
+
+        previewContainer.replaceChildren();
+        if (tags.length === 0) {
+            const emptySpan = document.createElement('span');
+            emptySpan.className = 'text-xs italic text-navy-900/45';
+            emptySpan.textContent = 'Belum ada usia dipilih';
+            previewContainer.appendChild(emptySpan);
+            return;
+        }
+
+        tags.forEach((tag) => {
+            const badge = document.createElement('span');
+            badge.className = 'inline-flex items-center rounded-full bg-brand px-2.5 py-0.5 font-oswald text-xs font-bold text-gold';
+            badge.textContent = tag;
+            previewContainer.appendChild(badge);
+        });
+    };
+
+    checkboxes.forEach((cb) => cb.addEventListener('change', renderAgePreview));
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            checkboxes.forEach((cb) => {
+                if (cb.checked) {
+                    cb.checked = false;
+                }
+            });
+            renderAgePreview();
+            if (checkboxes[0]) {
+                checkboxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    }
+
+    renderAgePreview();
+});
+
+// Pengalih Jenis Media Galeri (Foto vs Video)
+document.querySelectorAll('form').forEach((form) => {
+    const mediaRadios = Array.from(form.querySelectorAll('input[type="radio"][name="media_type"]'));
+    const panels = Array.from(form.querySelectorAll('[data-gallery-media-panel]'));
+    if (mediaRadios.length === 0 || panels.length === 0) return;
+
+    const syncGalleryMediaPanels = () => {
+        const activeType = mediaRadios.find((r) => r.checked)?.value || form.dataset.existingMediaType || 'image';
+        panels.forEach((panel) => {
+            const panelType = panel.getAttribute('data-gallery-media-panel');
+            panel.classList.toggle('hidden', panelType !== activeType);
+        });
+    };
+
+    mediaRadios.forEach((radio) => radio.addEventListener('change', syncGalleryMediaPanels));
+    syncGalleryMediaPanels();
+});
 
 // 3D Animated Hero Soccer Ball
 import { initHeroBall3D } from './hero-ball-3d.js';

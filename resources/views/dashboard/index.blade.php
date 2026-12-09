@@ -125,7 +125,12 @@
                             <img src="{{ $item->thumbnail_url }}" alt="{{ $item->title }}" class="h-12 w-16 shrink-0 rounded-lg border border-brand/10 object-cover">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="rounded bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                                    @if ($item->category)
+                                        <span class="rounded bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase text-brand">{{ $item->category->name }}</span>
+                                    @endif
+                                    @foreach ($item->age_tags as $tag)
+                                        <span class="rounded bg-sky/30 px-2 py-0.5 text-[10px] font-bold uppercase text-brand">{{ $tag }}</span>
+                                    @endforeach
                                     @if ($item->is_featured)
                                         <span class="rounded bg-gold px-2 py-0.5 text-[10px] font-bold uppercase text-brand">Utama</span>
                                     @endif
@@ -152,8 +157,13 @@
             </div>
             <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                 @forelse ($latestGalleries as $photo)
-                    <a href="{{ route('dashboard.galleries.edit', $photo) }}" class="group relative block h-24 overflow-hidden rounded-xl border border-brand/10">
-                        <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" class="size-full object-cover transition duration-300 group-hover:scale-105">
+                    <a href="{{ route('dashboard.galleries.edit', $photo) }}" class="group relative block h-24 overflow-hidden rounded-xl border border-brand/10 bg-navy-900">
+                        @if ($photo->isVideo())
+                            <video src="{{ $photo->image_url }}" preload="metadata" muted playsinline class="size-full object-cover"></video>
+                            <span class="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-brand/90 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky">Video</span>
+                        @else
+                            <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" referrerpolicy="no-referrer" class="size-full object-cover transition duration-300 group-hover:scale-105">
+                        @endif
                         @if ($photo->is_highlighted_on_home)
                             <span class="absolute right-1.5 top-1.5 rounded bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase text-brand">Beranda</span>
                         @endif

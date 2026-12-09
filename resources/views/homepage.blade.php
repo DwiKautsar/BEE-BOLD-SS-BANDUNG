@@ -278,8 +278,15 @@
                             class="absolute inset-0 size-full object-cover opacity-70 transition duration-500 group-hover:scale-105">
                         <div class="absolute inset-0 bg-gradient-to-t from-[#001428] via-[#001428]/50 to-transparent">
                         </div>
-                        <x-category-badge :slug="$featuredNews->category->slug"
-                            class="absolute left-4 top-[18px] px-3 py-1 text-xs font-bold">{{ $featuredNews->category->name }}</x-category-badge>
+                        <div class="absolute left-4 top-[18px] flex flex-wrap items-center gap-2">
+                            @if ($featuredNews->category)
+                                <x-category-badge :slug="$featuredNews->category->slug"
+                                    class="px-3 py-1 text-xs font-bold">{{ $featuredNews->category->name }}</x-category-badge>
+                            @endif
+                            @foreach ($featuredNews->age_tags as $tag)
+                                <span class="rounded-full border border-sky/40 bg-brand/90 px-3 py-1 font-oswald text-xs font-bold text-sky">{{ $tag }}</span>
+                            @endforeach
+                        </div>
                         <div class="absolute inset-x-0 bottom-0 p-8">
                             <p class="text-xs text-white/40">{{ $featuredNews->published_date_label }}</p>
                             <h3
@@ -295,8 +302,13 @@
                                 <img src="{{ $item->thumbnail_url }}" alt="{{ $item->title }}" loading="lazy"
                                     class="w-32 shrink-0 object-cover transition duration-500 group-hover:scale-105 sm:w-40">
                                 <div class="flex flex-1 flex-col justify-center px-5 py-4">
-                                    <div class="pb-2"><span
-                                            class="rounded bg-sky/15 px-2 py-0.5 text-xs font-medium text-sky">{{ $item->category->name }}</span>
+                                    <div class="flex flex-wrap items-center gap-1.5 pb-2">
+                                        @if ($item->category)
+                                            <span class="rounded bg-sky/15 px-2 py-0.5 text-xs font-medium text-sky">{{ $item->category->name }}</span>
+                                        @endif
+                                        @foreach ($item->age_tags as $tag)
+                                            <span class="rounded bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold">{{ $tag }}</span>
+                                        @endforeach
                                     </div>
                                     <h3
                                         class="font-oswald text-lg font-bold uppercase leading-snug transition group-hover:text-gold">
@@ -396,10 +408,19 @@
             @if ($highlightedGalleries->isNotEmpty())
                 <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($highlightedGalleries as $idx => $photo)
-                        <button type="button" data-gallery-item="{{ $photo->image_url }}" data-reveal class="reveal-delay-{{ ($idx % 3) + 1 }} group relative block h-[260px] w-full cursor-pointer overflow-hidden rounded-2xl bg-navy-900 text-left focus:outline-none"
+                        <button type="button" data-gallery-item="{{ $photo->image_url }}" data-gallery-type="{{ $photo->media_type }}" data-reveal class="reveal-delay-{{ ($idx % 3) + 1 }} group relative block h-[260px] w-full cursor-pointer overflow-hidden rounded-2xl bg-navy-900 text-left focus:outline-none"
                             data-gallery-title="{{ $photo->title }}" data-gallery-caption="{{ $photo->caption }}">
-                            <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" loading="lazy" referrerpolicy="no-referrer"
-                                class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105">
+                            @if ($photo->isVideo())
+                                <video src="{{ $photo->image_url }}" preload="metadata" muted playsinline
+                                    class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"></video>
+                                <span class="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-navy-950/80 px-2.5 py-1 font-oswald text-[10px] font-bold uppercase tracking-wider text-gold ring-1 ring-white/15 backdrop-blur-xs">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                                    Video
+                                </span>
+                            @else
+                                <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" loading="lazy" referrerpolicy="no-referrer"
+                                    class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105">
+                            @endif
                             <div
                                 class="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent opacity-0 transition duration-300 group-hover:opacity-100">
                             </div>

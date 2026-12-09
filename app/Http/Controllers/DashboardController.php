@@ -50,10 +50,15 @@ class DashboardController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $categoryId = $request->integer('category_id') ?: null;
+        $ageFilter = $request->integer('age') ?: null;
+        if ($ageFilter !== null && ($ageFilter < 7 || $ageFilter > 20)) {
+            $ageFilter = null;
+        }
 
         $news = News::query()
             ->with(['category', 'author'])
             ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
+            ->when($ageFilter, fn ($q) => $q->whereJsonContains('age_categories', $ageFilter))
             ->when($search !== '', function ($q) use ($search) {
                 $term = '%'.addcslashes($search, '\\%_').'%';
                 $q->where(fn ($inner) => $inner
@@ -69,8 +74,10 @@ class DashboardController extends Controller
         return view('dashboard.news.index', [
             'news' => $news,
             'categories' => NewsCategory::orderBy('name')->get(),
+            'availableAges' => News::AVAILABLE_AGES,
             'search' => $search,
             'activeCategoryId' => $categoryId,
+            'activeAge' => $ageFilter,
         ]);
     }
 
@@ -78,11 +85,13 @@ class DashboardController extends Controller
     {
         return view('dashboard.news.form', [
             'article' => new News([
+                'age_categories' => [],
                 'is_published' => true,
                 'is_featured' => false,
                 'published_at' => now(),
             ]),
             'categories' => NewsCategory::orderBy('name')->get(),
+            'availableAges' => News::AVAILABLE_AGES,
             'isEdit' => false,
         ]);
     }
@@ -104,6 +113,7 @@ class DashboardController extends Controller
 
         $article = new News([
             'category_id' => $validated['category_id'],
+            'age_categories' => $validated['age_categories'],
             'title' => $validated['title'],
             'slug' => $this->uniqueNewsSlug($validated['title']),
             'lead_paragraph' => $validated['lead_paragraph'],
@@ -124,6 +134,7 @@ class DashboardController extends Controller
         return view('dashboard.news.form', [
             'article' => $news,
             'categories' => NewsCategory::orderBy('name')->get(),
+            'availableAges' => News::AVAILABLE_AGES,
             'isEdit' => true,
         ]);
     }
@@ -149,6 +160,7 @@ class DashboardController extends Controller
 
         $news->fill([
             'category_id' => $validated['category_id'],
+            'age_categories' => $validated['age_categories'],
             'title' => $validated['title'],
             'slug' => $slug,
             'lead_paragraph' => $validated['lead_paragraph'],
@@ -256,6 +268,7 @@ class DashboardController extends Controller
     {
         return view('dashboard.galleries.form', [
             'gallery' => new Gallery([
+                'media_type' => Gallery::MEDIA_IMAGE,
                 'grid_ratio' => 'landscape',
                 'is_highlighted_on_home' => false,
             ]),
@@ -266,25 +279,29 @@ class DashboardController extends Controller
     public function galleriesStore(Request $request): RedirectResponse
     {
         $validated = $this->validateGallery($request);
-        $imagePath = $this->resolveUploadedOrUrlImage($request, 'image_file', 'image_url', 'galleries');
+        $mediaPath = $this->resolveGalleryMedia($request, $validated['media_type']);
 
-        if ($imagePath === null) {
-            throw ValidationException::withMessages([
-                'image_file' => 'Unggah berkas foto galeri atau masukkan URL gambar yang valid.',
-            ]);
+        if ($mediaPath === null) {
+            $errorKey = $validated['media_type'] === Gallery::MEDIA_VIDEO ? 'video_file' : 'image_file';
+            $errorMsg = $validated['media_type'] === Gallery::MEDIA_VIDEO
+                ? 'Unggah berkas video (MP4/WebM) atau masukkan URL video yang valid.'
+                : 'Unggah berkas foto galeri atau masukkan URL gambar yang valid.';
+
+            throw ValidationException::withMessages([$errorKey => $errorMsg]);
         }
 
         $gallery = new Gallery([
             'title' => $validated['title'],
             'caption' => $validated['caption'],
-            'image_path' => $imagePath,
+            'image_path' => $mediaPath,
+            'media_type' => $validated['media_type'],
             'grid_ratio' => $validated['grid_ratio'],
             'is_highlighted_on_home' => $validated['is_highlighted_on_home'],
         ]);
         $gallery->uploaded_by = (int) $request->user()->id;
         $gallery->save();
 
-        return redirect()->route('dashboard.galleries.index')->with('status', 'Foto galeri berhasil ditambahkan.');
+        return redirect()->route('dashboard.galleries.index')->with('status', 'Media galeri berhasil ditambahkan.');
     }
 
     public function galleriesEdit(Gallery $gallery): View
@@ -298,23 +315,27 @@ class DashboardController extends Controller
     public function galleriesUpdate(Request $request, Gallery $gallery): RedirectResponse
     {
         $validated = $this->validateGallery($request, $gallery);
-        $imagePath = $this->resolveUploadedOrUrlImage(
-            $request,
-            'image_file',
-            'image_url',
-            'galleries',
-            $gallery->image_path,
-        );
+        $mediaPath = $this->resolveGalleryMedia($request, $validated['media_type'], $gallery);
+
+        if ($mediaPath === null) {
+            $errorKey = $validated['media_type'] === Gallery::MEDIA_VIDEO ? 'video_file' : 'image_file';
+            $errorMsg = $validated['media_type'] === Gallery::MEDIA_VIDEO
+                ? 'Unggah berkas video (MP4/WebM) atau masukkan URL video yang valid.'
+                : 'Unggah berkas foto galeri atau masukkan URL gambar yang valid.';
+
+            throw ValidationException::withMessages([$errorKey => $errorMsg]);
+        }
 
         $gallery->fill([
             'title' => $validated['title'],
             'caption' => $validated['caption'],
-            'image_path' => $imagePath,
+            'image_path' => $mediaPath,
+            'media_type' => $validated['media_type'],
             'grid_ratio' => $validated['grid_ratio'],
             'is_highlighted_on_home' => $validated['is_highlighted_on_home'],
         ])->save();
 
-        return redirect()->route('dashboard.galleries.index')->with('status', 'Foto galeri berhasil diperbarui.');
+        return redirect()->route('dashboard.galleries.index')->with('status', 'Media galeri berhasil diperbarui.');
     }
 
     public function galleriesDestroy(Gallery $gallery): RedirectResponse
@@ -725,14 +746,19 @@ class DashboardController extends Controller
     private function validateNews(Request $request, ?News $existing = null): array
     {
         $validated = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:news_categories,id'],
+            'category_id' => ['nullable', 'integer', 'exists:news_categories,id', 'required_without:age_categories'],
+            'age_categories' => ['nullable', 'array', 'required_without:category_id'],
+            'age_categories.*' => ['integer', 'between:7,20'],
             'title' => ['required', 'string', 'max:200'],
             'lead_paragraph' => ['required', 'string', 'max:1000'],
             'content' => ['required', 'string'],
             'thumbnail_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'thumbnail_url' => ['nullable', 'string', 'max:255'],
         ], [
-            'category_id.required' => 'Kategori berita wajib dipilih.',
+            'category_id.required_without' => 'Pilih minimal satu kategori (Kategori Umur U7–U20 atau Kategori Custom).',
+            'age_categories.required_without' => 'Pilih minimal satu kategori (Kategori Umur U7–U20 atau Kategori Custom).',
+            'age_categories.array' => 'Format kategori umur tidak valid.',
+            'age_categories.*.between' => 'Pilihan kategori umur harus berada antara U7 hingga U20.',
             'title.required' => 'Judul berita wajib diisi.',
             'lead_paragraph.required' => 'Paragraf pembuka (ringkasan) wajib diisi.',
             'content.required' => 'Isi lengkap artikel berita wajib diisi.',
@@ -741,11 +767,15 @@ class DashboardController extends Controller
             'thumbnail_file.max' => 'Ukuran berkas gambar maksimal 4 MB.',
         ]);
 
+        $ages = array_values(array_unique(array_map('intval', $validated['age_categories'] ?? [])));
+        sort($ages);
+
         $isPublished = $request->boolean('is_published');
         $publishedAt = $existing?->published_at ?? now();
 
         return [
-            'category_id' => (int) $validated['category_id'],
+            'category_id' => ! empty($validated['category_id']) ? (int) $validated['category_id'] : null,
+            'age_categories' => $ages !== [] ? $ages : null,
             'title' => trim($validated['title']),
             'lead_paragraph' => trim($validated['lead_paragraph']),
             'content' => trim($validated['content']),
@@ -763,23 +793,71 @@ class DashboardController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:150'],
             'caption' => ['nullable', 'string', 'max:255'],
+            'media_type' => ['required', Rule::in([Gallery::MEDIA_IMAGE, Gallery::MEDIA_VIDEO])],
             'grid_ratio' => ['required', Rule::in(['landscape', 'portrait', 'square'])],
             'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'image_url' => ['nullable', 'string', 'max:255'],
+            'video_file' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm', 'mimes:mp4,webm', 'max:15360'],
+            'video_url' => ['nullable', 'string', 'max:255'],
         ], [
             'title.required' => 'Judul momen dokumentasi wajib diisi.',
-            'grid_ratio.required' => 'Rasio grid foto wajib dipilih.',
-            'image_file.image' => 'Berkas yang diunggah harus berupa gambar.',
-            'image_file.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
-            'image_file.max' => 'Ukuran berkas gambar maksimal 4 MB.',
+            'media_type.required' => 'Tipe media galeri wajib dipilih.',
+            'grid_ratio.required' => 'Rasio grid foto/video wajib dipilih.',
+            'image_file.image' => 'Berkas foto harus berupa gambar.',
+            'image_file.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WEBP.',
+            'image_file.max' => 'Ukuran berkas foto maksimal 4 MB.',
+            'video_file.file' => 'Berkas video yang diunggah tidak valid.',
+            'video_file.mimetypes' => 'Format video yang didukung hanya MP4 atau WebM.',
+            'video_file.mimes' => 'Format video harus berakhiran .mp4 atau .webm.',
+            'video_file.max' => 'Ukuran berkas video maksimal 15 MB agar pemuatan halaman tetap ringan.',
         ]);
 
         return [
             'title' => trim($validated['title']),
             'caption' => isset($validated['caption']) ? trim((string) $validated['caption']) : null,
+            'media_type' => $validated['media_type'],
             'grid_ratio' => $validated['grid_ratio'],
             'is_highlighted_on_home' => $request->boolean('is_highlighted_on_home'),
         ];
+    }
+
+    private function resolveGalleryMedia(Request $request, string $mediaType, ?Gallery $existing = null): ?string
+    {
+        if ($mediaType === Gallery::MEDIA_VIDEO) {
+            if ($request->hasFile('video_file')) {
+                /** @var UploadedFile $file */
+                $file = $request->file('video_file');
+                $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'mp4');
+                $safeExtension = in_array($extension, ['mp4', 'webm'], true) ? $extension : 'mp4';
+                $filename = Str::uuid()->toString().'.'.$safeExtension;
+                $targetDir = public_path('videos/uploads/galleries');
+
+                if (! is_dir($targetDir)) {
+                    mkdir($targetDir, 0755, true);
+                }
+
+                $file->move($targetDir, $filename);
+
+                return 'videos/uploads/galleries/'.$filename;
+            }
+
+            $rawVideoUrl = trim((string) $request->input('video_url', ''));
+            if ($rawVideoUrl !== '') {
+                if (Str::startsWith($rawVideoUrl, ['https://', 'http://', 'videos/'])) {
+                    return $rawVideoUrl;
+                }
+
+                throw ValidationException::withMessages([
+                    'video_url' => 'URL video harus diawali https://, http://, atau path lokal videos/.',
+                ]);
+            }
+
+            return $existing && $existing->isVideo() ? $existing->image_path : null;
+        }
+
+        $fallbackImage = $existing && ! $existing->isVideo() ? $existing->image_path : null;
+
+        return $this->resolveUploadedOrUrlImage($request, 'image_file', 'image_url', 'galleries', $fallbackImage);
     }
 
     /**

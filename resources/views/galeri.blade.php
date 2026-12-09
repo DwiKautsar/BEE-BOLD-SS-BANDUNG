@@ -49,10 +49,19 @@
                             @foreach ($column as $photo)
                                 <button type="button"
                                     data-gallery-item="{{ $photo->image_url }}"
+                                    data-gallery-type="{{ $photo->media_type }}"
                                     data-gallery-title="{{ $photo->title }}"
                                     data-gallery-caption="{{ $photo->caption }}"
-                                    class="group relative block w-full cursor-pointer overflow-hidden rounded-xl text-left focus:outline-none">
-                                    <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" loading="lazy" referrerpolicy="no-referrer" class="{{ $ratioHeight($photo->grid_ratio) }} w-full object-cover transition duration-500 group-hover:scale-105">
+                                    class="group relative block w-full cursor-pointer overflow-hidden rounded-xl bg-navy-900 text-left focus:outline-none">
+                                    @if ($photo->isVideo())
+                                        <video src="{{ $photo->image_url }}" preload="metadata" muted playsinline class="{{ $ratioHeight($photo->grid_ratio) }} w-full object-cover transition duration-500 group-hover:scale-105"></video>
+                                        <span class="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-navy-950/80 px-2.5 py-1 font-oswald text-[10px] font-bold uppercase tracking-wider text-gold ring-1 ring-white/15 backdrop-blur-xs">
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                                            Video
+                                        </span>
+                                    @else
+                                        <img src="{{ $photo->image_url }}" alt="{{ $photo->title }}" loading="lazy" referrerpolicy="no-referrer" class="{{ $ratioHeight($photo->grid_ratio) }} w-full object-cover transition duration-500 group-hover:scale-105">
+                                    @endif
                                     <div class="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></div>
                                     <div class="absolute inset-x-0 bottom-0 p-4 opacity-0 transition duration-300 group-hover:opacity-100">
                                         <p class="font-oswald text-sm font-bold uppercase tracking-wide text-white">{{ $photo->title }}</p>

@@ -35,8 +35,15 @@
                         class="px-1.5">/</span>
                     <span class="text-white/70">{{ $article->title }}</span>
                 </nav>
-                <x-category-badge :slug="$article->category->slug"
-                    class="inline-block px-3 py-1 font-oswald text-xs font-bold">{{ $article->category->name }}</x-category-badge>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($article->category)
+                        <x-category-badge :slug="$article->category->slug"
+                            class="inline-block px-3 py-1 font-oswald text-xs font-bold">{{ $article->category->name }}</x-category-badge>
+                    @endif
+                    @foreach ($article->age_tags as $tag)
+                        <span class="inline-block rounded-full border border-sky/40 bg-brand/90 px-3 py-1 font-oswald text-xs font-bold text-sky">{{ $tag }}</span>
+                    @endforeach
+                </div>
                 <h1
                     class="max-w-3xl pt-4 font-oswald text-3xl font-bold uppercase leading-tight md:text-5xl md:leading-[1.2]">
                     {{ $article->title }}</h1>
@@ -88,7 +95,17 @@
                                         <img src="{{ $item->thumbnail_url }}" alt="{{ $item->title }}" loading="lazy"
                                             class="h-12 w-[60px] shrink-0 rounded-md object-cover">
                                         <span>
-                                            <span class="block text-[10px] text-sky">{{ $item->category->name }}</span>
+                                            <span class="flex flex-wrap items-center gap-1.5 text-[10px] text-sky">
+                                                @if ($item->category)
+                                                    <span>{{ $item->category->name }}</span>
+                                                @endif
+                                                @if ($item->category && $item->age_tags !== [])
+                                                    <span class="text-white/30">·</span>
+                                                @endif
+                                                @if ($item->age_tags !== [])
+                                                    <span class="text-gold">{{ $item->age_tag_label }}</span>
+                                                @endif
+                                            </span>
                                             <span
                                                 class="block pt-1 font-oswald text-[10px] font-bold uppercase leading-tight">{{ $item->title }}</span>
                                         </span>
