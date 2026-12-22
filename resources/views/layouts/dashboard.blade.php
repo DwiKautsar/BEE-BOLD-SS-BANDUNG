@@ -135,6 +135,13 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-2">
+                    <form method="POST" action="{{ route('demo.login', $isAdmin ? 'editor' : 'admin') }}">
+                        @csrf
+                        <button type="submit" class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-gold/50 bg-gold/15 px-3 py-2 text-xs font-semibold text-brand transition hover:bg-gold/30 sm:min-h-10 sm:px-3.5">
+                            <span class="hidden sm:inline">{{ $isAdmin ? 'Pindah ke Editor' : 'Pindah ke Admin' }}</span>
+                            <span class="sm:hidden">{{ $isAdmin ? 'Editor' : 'Admin' }}</span>
+                        </button>
+                    </form>
                     <a href="{{ route('home') }}" target="_blank" rel="noopener" class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-brand/15 bg-[#f4f7fb] px-3 py-2 text-xs font-semibold text-brand transition hover:border-brand/30 hover:bg-[#eaf2fb] sm:min-h-10 sm:px-3.5">
                         <span class="hidden sm:inline">Lihat Website</span>
                         <span class="sm:hidden">Web</span>

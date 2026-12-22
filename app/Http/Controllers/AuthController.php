@@ -128,6 +128,17 @@ class AuthController extends Controller
             ->with('status', 'Kata sandi Admin berhasil diperbarui. Silakan masuk menggunakan kata sandi baru Anda.');
     }
 
+    public function demoLogin(Request $request, string $role): RedirectResponse
+    {
+        $targetRole = $role === 'admin' ? UserRole::Admin : UserRole::Editor;
+        $user = User::where('role', $targetRole)->orderBy('id')->firstOrFail();
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard');
+    }
+
     public function logout(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();
@@ -135,7 +146,7 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('home');
     }
 
     private function hasValidRecoverySession(Request $request): bool

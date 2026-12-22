@@ -29,7 +29,7 @@ return [
     ],
 
     'whatsapp' => [
-        'admin_phone' => env('WHATSAPP_ADMIN_PHONE', '6281394555113'),
+        'admin_phone' => env('WHATSAPP_ADMIN_PHONE', '6281200000000'),
     ],
 
     'slack' => [

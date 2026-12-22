@@ -41,7 +41,7 @@
                 <h4 class="font-oswald text-sm font-bold uppercase tracking-[1.4px]">Kontak</h4>
                 <dl class="space-y-4 pt-6 text-sm">
                     <div><dt class="text-xs text-sky">Lapangan</dt><dd class="text-white/50">Lapangan UIN 2, Kota Bandung, Jawa Barat</dd></div>
-                    <div><dt class="text-xs text-sky">WhatsApp</dt><dd class="text-white/50">081394555113</dd></div>
+                    <div><dt class="text-xs text-sky">WhatsApp</dt><dd class="text-white/50">0812-0000-0000 (Nomor Simulasi)</dd></div>
                     <div><dt class="text-xs text-sky">Email</dt><dd class="text-white/50">beeboldss.bdg@gmail.com</dd></div>
                 </dl>
             </div>
@@ -49,13 +49,21 @@
 
         <div class="mt-12 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
             <div class="grid md:grid-cols-[320px_1fr]">
-                <div class="flex flex-col justify-center p-8">
-                    <p class="pb-2 text-xs font-medium uppercase tracking-[1.2px] text-sky">Home Ground</p>
-                    <h4 class="font-oswald text-2xl font-bold uppercase">Temukan Kami</h4>
-                    <p class="pt-2 text-sm leading-relaxed text-white/45">Lapangan UIN 2, Kota Bandung, Jawa Barat</p>
-                    <a href="https://maps.google.com/?q=Lapangan+UIN+2+Bandung" target="_blank" rel="noopener" class="pt-5 text-sm font-medium text-gold">Buka di Google Maps ↗</a>
+                <div class="flex flex-col justify-center p-6 sm:p-8">
+                    <p class="pb-2 text-xs font-medium uppercase tracking-[1.2px] text-sky">Mode Demonstrasi</p>
+                    <h4 class="font-oswald text-2xl font-bold uppercase">Situs Portofolio</h4>
+                    <p class="pt-2 text-sm leading-relaxed text-white/55">Versi ini disediakan sebagai demonstrasi antarmuka dan fitur aplikasi untuk kebutuhan portofolio.</p>
                 </div>
-                <iframe title="Peta Lapangan UIN 2" src="https://maps.google.com/maps?q=Lapangan%20UIN%20Bandung&output=embed" class="h-60 w-full opacity-80" loading="lazy"></iframe>
+                <div class="flex min-h-48 flex-col items-center justify-center gap-3 border-t border-white/10 bg-navy-950/70 p-6 text-center md:border-l md:border-t-0 sm:p-8">
+                    <div class="flex size-12 items-center justify-center rounded-full border border-sky/30 bg-sky/10 text-sky">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="M12 8v4m0 4h.01"/>
+                        </svg>
+                    </div>
+                    <p class="font-oswald text-base font-bold uppercase tracking-wide text-gold">Peta Lokasi Dinonaktifkan</p>
+                    <p class="max-w-md text-sm leading-relaxed text-white/60">Halaman ini merupakan lingkungan simulasi/portofolio. Peta lokasi dan informasi kontak aktif dinonaktifkan demi menjaga privasi mitra.</p>
+                </div>
             </div>
         </div>
 

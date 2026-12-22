@@ -28,6 +28,34 @@ if (navToggle && navMenu) {
     });
 }
 
+document.querySelectorAll('[data-demo-dropdown]').forEach((wrapper) => {
+    const trigger = wrapper.querySelector('[data-demo-trigger]');
+    const menu = wrapper.querySelector('[data-demo-menu]');
+    if (!trigger || !menu) return;
+
+    const setOpen = (isOpen) => {
+        menu.classList.toggle('hidden', !isOpen);
+        trigger.setAttribute('aria-expanded', String(isOpen));
+    };
+
+    trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setOpen(menu.classList.contains('hidden'));
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!wrapper.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !menu.classList.contains('hidden')) {
+            setOpen(false);
+        }
+    });
+});
+
 const navItems = document.querySelectorAll('[data-nav-item]');
 const setActiveNav = (targetHref) => {
     navItems.forEach((link) => {

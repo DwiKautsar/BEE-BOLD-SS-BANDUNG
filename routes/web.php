@@ -19,6 +19,11 @@ Route::controller(PublicPageController::class)->group(function () {
         ->name('registration.whatsapp');
 });
 
+Route::post('/demo-akses/{role}', [AuthController::class, 'demoLogin'])
+    ->whereIn('role', ['admin', 'editor'])
+    ->middleware('throttle:30,1')
+    ->name('demo.login');
+
 Route::middleware('guest')->controller(AuthController::class)->group(function () {
     Route::get('/login', 'showLoginForm')->name('login');
     Route::post('/login', 'login')

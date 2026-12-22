@@ -17,8 +17,7 @@
 <body class="bg-navy-950 font-inter text-white antialiased">
 
     @php
-        $img = fn($id) => "https://api.builder.io/api/v1/image/assets/TEMP/$id";
-        $heroImg = $img('1a60366866c23e33f00ba54592976d7b5fc9b63d?width=2879');
+        $heroImg = asset('images/lapangan.jpg');
         $logoImg = asset('images/logo-bbss.png');
         $activeProgramsCount = $programsCount ?? $programs->count();
         $experienceYears =
@@ -153,7 +152,7 @@
                     <div
                         class="pointer-events-none absolute -right-6 -top-3 z-10 h-7 w-24 rotate-[35deg] bg-gold shadow-md">
                     </div>
-                    <img src="{{ $img('fdcf4ca5342f0ccc2a2c6d6e1ac9c475da09755d?width=1264') }}" alt="Tim Bee Bold"
+                    <img src="{{ asset('images/demo/team-huddle.jpg') }}" alt="Tim Bee Bold"
                         class="aspect-[4/3] w-full object-cover">
                 </div>
 
@@ -572,6 +571,9 @@
                     <button type="submit" data-reg-submit disabled
                         class="w-full cursor-not-allowed rounded-lg bg-white/15 py-3.5 font-oswald font-bold uppercase tracking-wide text-white/40 transition">Lanjutkan
                         ke WhatsApp</button>
+                    <p class="pt-1 text-center text-[11px] leading-relaxed text-white/45">
+                        Mode simulasi portofolio: formulir ini menggunakan nomor WhatsApp fiktif (0812-0000-0000) untuk menguji pratinjau pesan pendaftaran.
+                    </p>
                 </form>
             </div>
         </div>
