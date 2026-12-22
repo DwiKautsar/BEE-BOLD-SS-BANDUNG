@@ -1,0 +1,43 @@
+FROM composer:2 AS vendor
+
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader
+
+FROM node:22-alpine AS assets
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.js ./
+COPY resources ./resources
+COPY public ./public
+# Required because resources/css/app.css scans Laravel pagination views via @source
+COPY --from=vendor /app/vendor ./vendor
+RUN npm run build
+
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+WORKDIR /app
+
+RUN install-php-extensions pdo_sqlite pdo_mysql opcache
+
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=assets /app/public/build ./public/build
+
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY docker/vercel-entrypoint.sh /usr/local/bin/vercel-entrypoint.sh
+
+# Normalize Windows CRLF line endings so Alpine /bin/sh can execute the entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/vercel-entrypoint.sh \
+    && chmod +x /usr/local/bin/vercel-entrypoint.sh \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache \
+    && php artisan package:discover --ansi \
+    && touch /app/database/seed-template.sqlite \
+    && APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" DB_CONNECTION=sqlite DB_DATABASE=/app/database/seed-template.sqlite php artisan migrate --force --no-interaction
+
+EXPOSE 80
+
+ENTRYPOINT ["/usr/local/bin/vercel-entrypoint.sh"]
